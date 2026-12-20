@@ -1,27 +1,28 @@
 # Day Planner
 
-Anandit's day planner as its own phone app: Personal and Work tasks, Google Calendar, Plan my day, daily items, streaks and the evening wrap-up.
+Anandit's day planner as its own phone app. Personal and Work tasks carry an optional time and length, Today shows them as a timeline with an "Anytime today" list underneath, Plan my day sorts whatever is waiting, repeating tasks come back each day, and the evening wrap-up moves anything unfinished to tomorrow. Reminders arrive at each task's time, even when the app is closed.
 
 - **App:** https://ananditg99.github.io/day-planner/ (install from Chrome or Samsung Internet)
-- **Data:** the Google Sheet "Day Planner data" in Anandit's Drive. Blocks and plan items are events on his Google Calendar.
+- **Data:** the Google Sheet "Day Planner data" in Anandit's Drive.
 - **Link:** `apps-script/Code.gs` runs inside that Sheet (Extensions > Apps Script) as a web app. The app sends it a key from the Sheet's Connect tab with every request.
+- **Reminders:** the same script runs every minute on a timer and sends a standard web push (VAPID) to each phone that turned reminders on. The push carries no data; the app's service worker asks the script which tasks are due and shows them. No Firebase or other account is involved. The signing key is made by `setup` and kept in the script's properties.
 
-No personal data or keys are stored in this repo.
+No personal data or keys are stored in this repo. Google Calendar is not used.
 
 ## Sheet layout
 
 | Tab | Columns |
 |---|---|
-| Tasks | id, title, group (personal/work), list, due (YYYY-MM-DD), done (TRUE/FALSE), doneOn, notes, parent, repeat, order, created, blockId, blockDate, blockStart (HH:MM), blockEnd, blockName |
-| Daily | id, name, minutes |
-| Plans | date, key (Daily id), name, start (HH:MM, 24:00+ = after midnight), minutes, done |
-| Plan events | date, key, eventId, start, minutes |
+| Tasks | id, title, group (personal/work), list, due (YYYY-MM-DD), time (HH:MM, empty = anytime), mins, done (TRUE/FALSE), doneOn, notes, parent, repeat (daily/weekly/monthly), order, created |
 | Log | date, active, wrapped |
-| Settings | key, value (name, gap, bedtime) |
+| Settings | key, value (name, dayStart, dayEnd, lead = minutes before a task to remind, schema) |
 | Connect | web app link and key. Private: don't share or copy it. |
 
-All cells are plain text. To add a task by hand: new row in Tasks with a unique id (any short random letters), title, group, done FALSE. The app picks it up next time it opens or on Refresh now.
+Daily, Plans and Plan events are from the older calendar version. The script read them once when it moved to this layout (everyday items became daily repeating tasks; tasks placed in calendar blocks took the block's day and time) and leaves them as they are.
 
-## Updating the app
+All cells are plain text. To add a task by hand: new row in Tasks with a unique id (any short random letters), title, group, done FALSE, and optionally due, time and mins. The app picks it up next time it opens or on Refresh now.
 
-Edit `index.html`, push to `main`; GitHub Pages republishes in a minute or two. Bump `CACHE` in `sw.js` when the shell files change so phones fetch the new copy.
+## Updating
+
+- **App:** edit `index.html` or `sw.js`, push to `main`; GitHub Pages republishes in a minute or two. Bump `CACHE` in `sw.js` when the shell files change.
+- **Script:** paste the new `Code.gs` into the Sheet's Apps Script, run `setup`, then Deploy > Manage deployments > edit > Version: New version > Deploy. The web app URL stays the same.
