@@ -482,6 +482,7 @@ svg{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     <button type="button" class="tdx" id="tdClose" aria-label="Close and save"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="tdpos" id="tdPos" hidden><span id="tdPosN"></span><span>Swipe for next</span></div>
     <input class="big" id="tdTitle" aria-label="Task name" autocomplete="off">
+    <p class="dhint" id="tdHint" hidden></p>
     <div class="lbl">Day</div>
     <input class="in" type="date" id="tdDue">
     <div class="qd" id="tdQuick"><button type="button" data-d="0">Today</button><button type="button" data-d="1">Tomorrow</button><button type="button" data-d="7">Next week</button><button type="button" data-d="">No date</button></div>
@@ -1282,6 +1283,7 @@ function openTask(id, seq){
   const i = tdSeq.indexOf(id);
   $("tdPos").hidden = tdSeq.length < 2;
   $("tdPosN").textContent = `${i+1} of ${tdSeq.length}`;
+  tdOrig = t.title; skipTd = false; $("tdHint").hidden = true;
   $("tdTitle").value = t.title; $("tdDue").value = t.due || ""; $("tdNotes").value = t.notes || ""; $("tdRepeat").value = t.repeat || "";
   $("tdTime").value = t.time || ""; $("tdMins").innerHTML = lenOpts(tLen(t));
   $("tdList").innerHTML = TWO.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
@@ -1311,7 +1313,41 @@ $("tdTimeQuick").addEventListener("click", e => {
   const keep = PD.open; PD.open = tdId; const s = nextFree(off, parseInt($("tdMins").value) || 30); PD.open = keep;
   $("tdTime").value = toHM(s); markQuick();
 });
+// words typed into the name (tomorrow, 3pm, 1 hour) fill the day, time and length, as in the add box.
+// Only words that weren't already in the name count, so a name like "Prep for tomorrow" is left alone.
+let tdOrig = "", skipTd = false;
+function tdParse(){
+  const v = $("tdTitle").value;
+  if(skipTd || v.trim() === tdOrig.trim()) return null;
+  const p = parseEntry(v); if(!p) return null;
+  const o = parseEntry(tdOrig);
+  if(o && o.due === p.due && o.time === p.time && o.mins === p.mins) return null;
+  return p;
+}
+function tdHintNow(){
+  const p = tdParse(), h = $("tdHint");
+  if(!p){ h.hidden = true; h.innerHTML = ""; return; }
+  const {when} = entryText(p, $("tdDue").value), bits = [];
+  if(when) bits.push(when.startsWith("at ") ? `<b>${esc("At" + when.slice(2))}</b>` : `<b>${esc(when[0].toUpperCase() + when.slice(1))}</b>`);
+  if(p.mins) bits.push(`for <b>${esc(dur(p.mins))}</b>`);
+  bits.push(`name “${esc(short(p.title, 40))}”`);
+  h.innerHTML = `<span>${bits.join(" · ")}</span><button type="button" data-keep="1">Keep my words</button>`;
+  h.hidden = false;
+}
+function tdApply(){
+  const p = tdParse(); if(!p) return;
+  const w = entryText(p, $("tdDue").value);
+  $("tdTitle").value = p.title; tdOrig = p.title;
+  if(w.due) $("tdDue").value = w.due;
+  if(p.time) $("tdTime").value = p.time;
+  if(p.mins) $("tdMins").innerHTML = lenOpts(p.mins);
+  $("tdHint").hidden = true; markQuick();
+}
+$("tdTitle").addEventListener("input", tdHintNow);
+$("tdTitle").addEventListener("change", tdApply);
+$("tdHint").addEventListener("click", e => { if(e.target.dataset.keep){ skipTd = true; tdHintNow(); $("tdTitle").focus(); } });
 function commitTask(){
+  tdApply();
   const t = T.find(x => x.id===tdId); if(!t) return;
   const title = $("tdTitle").value.trim();
   const g = $("tdList").value, list = g === groupOf(t.list) ? t.list : g;
