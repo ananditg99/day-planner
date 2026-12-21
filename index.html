@@ -1089,31 +1089,37 @@ function parseTime(raw){
   }
   return null;
 }
+const LEN_RX = /\b(?:for\s+)?(?:(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)(?:\s*(?:and\s+)?(\d{1,2})\s*(?:m|mins?|minutes?))?|(\d{1,3})\s*(?:m|mins?|minutes?)|(half an hour|an hour))\b/i;
 function parseLen(raw){
-  const m = String(raw || "").match(/\bfor\s+(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)\b/i);
+  raw = String(raw || "");
+  const m = raw.match(LEN_RX);
   if(!m) return null;
-  const v = Math.round(Number(m[1]) * (/^h/i.test(m[2]) ? 60 : 1));
-  if(!(v >= 5 && v <= 600)) return null;
+  const v = m[4] ? (/^half/i.test(m[4]) ? 30 : 60) : m[3] ? Number(m[3]) : Math.round(Number(m[1]) * 60 + Number(m[2] || 0));
+  if(!(v >= 5 && v <= 720)) return null;
   const title = tidy(raw.slice(0, m.index) + " " + raw.slice(m.index + m[0].length));
   return title ? {mins: v, title} : null;
 }
-// "call mom tomorrow 6pm for 30 min" -> {title:"call mom", due, time, mins}
+// "HCLF RDC meeting at 3pm 1 hour" -> {title:"HCLF RDC meeting", time:"15:00", mins:60}
 function parseEntry(raw){
   let title = String(raw || "").trim(), due = "", time = "", mins = 0, hit = false;
   const d = parseDue(title); if(d){ due = d.due; title = d.title; hit = true; }
   const t = parseTime(title); if(t){ time = t.time; title = t.title; hit = true; }
-  if(time){ const l = parseLen(title); if(l){ mins = l.mins; title = l.title; } }
+  const l = parseLen(title); if(l){ mins = l.mins; title = l.title; hit = true; }
   return hit && title ? {title, due, time, mins} : null;
 }
 function entryText(p, defDue){
   const due = p.due || (p.time ? (hm(p.time) < nowMin() && !defDue ? dayDate(1) : (defDue || dayDate(0))) : defDue);
-  return {due, words: (due ? dueWords(due) : "") + (p.time ? ` at ${label(hm(p.time))}` : "") + (p.mins ? `, ${dur(p.mins)}` : "")};
+  const when = ((due ? dueWords(due) : "") + (p.time ? ` at ${label(hm(p.time))}` : "")).trim();
+  return {due, when, words: when + (p.mins ? `${when ? ", " : ""}${dur(p.mins)}` : "")};
 }
 function hintFor(inp, hint, defDue, skip){
   const v = inp.value, p = skip ? null : parseEntry(v);
   if(!p){ hint.hidden = true; hint.innerHTML = ""; return; }
-  const w = entryText(p, defDue).words.trim();
-  hint.innerHTML = `<span>${w.startsWith("at ") ? "" : "Due "}<b>${esc(w)}</b> · saved as “${esc(short(p.title, 40))}”</span><button type="button" data-keep="1">Keep my words</button>`;
+  const {when} = entryText(p, defDue), bits = [];
+  if(when) bits.push(when.startsWith("at ") ? `<b>${esc("At" + when.slice(2))}</b>` : `Due <b>${esc(when)}</b>`);
+  if(p.mins) bits.push(`for <b>${esc(dur(p.mins))}</b>`);
+  bits.push(`saved as “${esc(short(p.title, 40))}”`);
+  hint.innerHTML = `<span>${bits.join(" · ")}</span><button type="button" data-keep="1">Keep my words</button>`;
   hint.hidden = false;
 }
 let skipDate = false, skipQ = false;
@@ -1147,7 +1153,7 @@ function addTask(){
   lastAdd = {title:t.title, list, at:Date.now(), id:t.id};
   $("newTask").value = ""; skipDate = false; hintFor($("newTask"), $("dateHint"), "", true); render();
   flashRow($("taskGroups"), t.id);
-  addMsg(`Added to ${listName(list)}${t.due ? `, ${dueWords(t.due)}` : ""}${t.time ? ` at ${label(tStart(t))}` : ""}.`);
+  addMsg(`Added to ${listName(list)}${t.due ? `, ${dueWords(t.due)}` : ""}${t.time ? ` at ${label(tStart(t))}, ${dur(tLen(t))}` : ""}.`);
   $("newTask").focus({preventScroll:true});
 }
 $("addTask").addEventListener("click", addTask);
