@@ -1502,7 +1502,7 @@ const LS = {
   set(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }catch{} }
 };
 let LINK = LS.get("dp.link"), CACHE = LS.get("dp.cache"), Q = LS.get("dp.queue") || [], qSeq = LS.get("dp.seq") || 0, SCHEMA = Number(LS.get("dp.schema")) || 0;
-let flushT = null, flushing = false, failN = 0, lastPull = 0, sheetUrl = LS.get("dp.sheet") || "";
+let flushT = null, flushing = false, failN = 0, lastPull = 0, flushes = 0, pulling = false, pullWait = false, sheetUrl = LS.get("dp.sheet") || "";
 if(!CACHE || typeof CACHE !== "object" || !CACHE.tasks) CACHE = {config:null, tasks:{}, log:null};
 function takeHash(){
   const p = new URLSearchParams(location.hash.slice(1)), u = p.get("c"), k = p.get("k");
@@ -1541,7 +1541,7 @@ async function flush(){
   const sent = Q.slice(), seqs = new Set(sent.map(e => e.seq));
   try{
     await api("batch", {ops: sent.map(opOf)});
-    Q = Q.filter(e => !seqs.has(e.seq)); saveQueue(); failN = 0;
+    Q = Q.filter(e => !seqs.has(e.seq)); saveQueue(); failN = 0; flushes++;
   }catch(err){
     failN++;
     if(err && err.code === "bad_key") note("Your Sheet didn't accept the key. Check it in Settings under Your data.");
@@ -1577,18 +1577,22 @@ function useData(){
   render(["noplan"]);
 }
 const sheetOpen = () => !!document.querySelector(".sheet.on");
+function pullLater(){ if(pullWait) return; pullWait = true; setTimeout(() => { pullWait = false; pull(); }, 4000); }
 async function pull(force){
-  if(!LINK) return;
-  if(sheetOpen() && !force){ setTimeout(() => pull(), 4000); return; }
+  if(!LINK || pulling) return;
+  if(sheetOpen() && !force){ pullLater(); return; }
+  pulling = true;
   try{
+    const f0 = flushes;
     let d = await api("load");
     SCHEMA = Number(d.schema) || 4; LS.set("dp.schema", SCHEMA);
     if(SCHEMA >= 5 && Q.length){ await flush(); if(!Q.length) d = await api("load"); }
+    else if(flushes !== f0) d = await api("load");   // a save landed while this was loading: read again so it isn't undone on screen
     lastPull = Date.now();
     if(d.sheetUrl){ sheetUrl = d.sheetUrl; LS.set("dp.sheet", sheetUrl); }
     const tasks = {}; for(const t of d.tasks || []){ const {id, ...rest} = t; if(id) tasks[id] = rest; }
     const next = overlay({config: d.config, tasks, log: d.log});
-    if(sheetOpen() && !force){ setTimeout(() => pull(), 4000); renderLinkState(); return; }
+    if(sheetOpen() && !force){ pulling = false; pullLater(); renderLinkState(); return; }
     const same = JSON.stringify(next) === JSON.stringify(CACHE);
     CACHE = next; saveCache();
     if(!same || !loaded) useData();
@@ -1598,6 +1602,7 @@ async function pull(force){
     if(err && err.code === "bad_key") note("Your Sheet didn't accept the key. Check it in Settings under Your data.");
     else if(!loaded) note("Couldn't reach your Sheet just now. Open Settings and tap Refresh now to try again.");
   }
+  pulling = false;
   renderLinkState();
 }
 function renderLinkState(){
@@ -1706,6 +1711,12 @@ document.addEventListener("visibilitychange", () => {
   if(Date.now() - lastPull > 30000) pull();
 });
 addEventListener("online", () => { failN = 0; flush(); });
+// auto refresh: while the app is on screen, check the Sheet about once a minute, and whenever the app comes back into focus
+setInterval(() => {
+  if(document.hidden || !LINK || navigator.onLine === false || sheetOpen() || pulling) return;
+  if(Date.now() - lastPull >= 55000) pull();
+}, 15000);
+addEventListener("focus", () => { if(!LINK || document.hidden) return; flush(); if(Date.now() - lastPull > 30000) pull(); });
 addEventListener("hashchange", () => { if(takeHash()){ shareLink(); pull(true); } });
 (() => {
   takeHash(); shareLink();
