@@ -384,6 +384,8 @@ svg{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     <p class="dhint" id="qHint" hidden></p>
   </div>
 
+  <details class="card donebox" id="todayDone" hidden><summary id="todayDoneSum">Done today</summary><ul class="tasks" id="todayDoneList"></ul></details>
+
   <div class="card" id="wrapCard" hidden>
     <div class="wrapcard"><div><h2 id="wrapT">Wrap up your day</h2><p id="wrapP"></p></div><button class="link" type="button" id="wrapBtn">Look back</button></div>
     <div class="rollrow"><button class="btn dark" type="button" id="rollBtn">Move to tomorrow</button></div>
@@ -849,27 +851,30 @@ function tiRow(t, isToday, now){
     <div class="tb" data-a="open"><button type="button" class="tt" data-a="open">${esc(t.title)}</button><span class="meta">${bits.join(" · ")}</span></div>
   </li>`;
 }
-function timeline(d, withNow){
-  const items = timedOn(d), now = nowMin(), isToday = d === dayDate(0);
+function timeline(d, withNow, hideDone){
+  const all = timedOn(d), items = hideDone ? all.filter(t => !t.done) : all, now = nowMin(), isToday = d === dayDate(0);
   let html = "", placed = !withNow;
   for(const t of items){
     if(!placed && tStart(t) > now){ html += `<li class="nowline" aria-label="Now"><span>${esc(label(now))}</span><i></i></li>`; placed = true; }
     html += tiRow(t, isToday, now);
   }
   if(!placed && items.length) html += `<li class="nowline" aria-label="Now"><span>${esc(label(now))}</span><i></i></li>`;
-  return {html, n: items.length, done: items.filter(t => t.done).length};
+  return {html, n: items.length, all: all.length, done: all.filter(t => t.done).length};
 }
 
 // ---- today ----
 function renderToday(){
   const d = dayDate(0);
-  const tl = timeline(d, true);
-  $("tlList").innerHTML = tl.n ? tl.html : `<li class="empty">Nothing timed today. Give a task a time in Plan my day, or add one like “call bank 6pm”.</li>`;
-  $("tlCount").textContent = tl.n ? `${tl.done}/${tl.n}` : "";
-  const any = anyOn(d, true);
-  $("anyList").innerHTML = any.length ? any.map(t => taskRow(t, {showList:true, flat:true, noDue:true})).join("") : `<li class="empty">Nothing else due today.</li>`;
-  const openAny = any.filter(t => !t.done).length;
+  const tl = timeline(d, true, true);
+  $("tlList").innerHTML = tl.n ? tl.html : `<li class="empty">${tl.all ? "All your timed tasks for today are done." : "Nothing timed today. Give a task a time in Plan my day, or add one like “call bank 6pm”."}</li>`;
+  $("tlCount").textContent = tl.n ? `${tl.n} left` : "";
+  const any = anyOn(d, false), openAny = any.length;
+  $("anyList").innerHTML = any.length ? any.map(t => taskRow(t, {showList:true, flat:true, noDue:true})).join("") : `<li class="empty">${T.some(t => t.due === d && !t.time && t.done) ? "Everything here is done." : "Nothing else due today."}</li>`;
   $("anyCount").textContent = openAny ? String(openAny) : "";
+  const doneToday = T.filter(t => t.done && t.doneOn === d).sort((a,b) => ((tStart(a) ?? 9999) - (tStart(b) ?? 9999)) || (a.order||0)-(b.order||0));
+  $("todayDone").hidden = !doneToday.length;
+  $("todayDoneSum").textContent = `Done today (${doneToday.length})`;
+  $("todayDoneList").innerHTML = doneToday.map(t => taskRow(t, {showList:true, flat:true, noDue:!t.time || t.due !== d})).join("");
   const od = overdue();
   $("odCard").hidden = !od.length;
   if(od.length){
@@ -1003,7 +1008,7 @@ $("sheetYes").addEventListener("click", () => { const f = sheetFn; closeSheet();
 // ---- task clicks (all lists) ----
 const taskOf = el => { const li = el.closest(".task"); return li && T.find(t => t.id===li.dataset.id); };
 const seqIn = box => [...box.querySelectorAll(".task[data-id]")].map(li => li.dataset.id);
-for(const [box, collapse] of [[$("tlList"), false], [$("anyList"), false], [$("taskGroups"), true], [$("doneList"), true], [$("agenda"), false]]){
+for(const [box, collapse] of [[$("tlList"), true], [$("anyList"), true], [$("todayDoneList"), true], [$("taskGroups"), true], [$("doneList"), true], [$("agenda"), false]]){
   box.addEventListener("click", e => {
     const op = e.target.closest('[data-a="open"]');
     if(op && !e.target.closest(".ck,.tn")){ const t0 = taskOf(op); if(t0) openTask(t0.id, seqIn(box)); return; }
