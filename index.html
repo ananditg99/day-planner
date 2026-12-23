@@ -695,6 +695,16 @@ function renderStreak(){
 }
 
 // ---- evening wrap-up and roll-over ----
+// unfinished tasks from earlier days move to today by themselves: one-offs lose their time (Anytime today),
+// daily repeats keep their usual time, weekly and monthly repeats stay on their own day so their date doesn't shift.
+// Runs only right after a fresh read of the Sheet, so it never works from an old copy. The script does the same at midnight.
+const carriable = t => !t.done && t.due && t.due < dayDate(0) && (!t.repeat || t.repeat === "daily");
+function autoCarry(){
+  const t0 = dayDate(0), list = T.filter(carriable);
+  for(const t of list){ t.due = t0; if(!t.repeat) t.time = ""; saveTask(t); }
+  if(list.length){ render(); toast(list.length === 1 ? "Moved 1 unfinished task from earlier to today." : `Moved ${list.length} unfinished tasks from earlier to today.`); }
+  return list.length;
+}
 const rollable = () => T.filter(t => !t.done && t.due && t.due <= dayDate(0) && topLevel(t));
 function rollOver(){
   const list = rollable(), tm = dayDate(1), before = list.map(t => ({t, due:t.due, time:t.time}));
@@ -1639,7 +1649,7 @@ async function pull(force){
     CACHE = next; saveCache();
     if(!same || !loaded) useData();
     note(SCHEMA >= 5 ? "Your lists are saved to your Google Sheet and kept on this phone." : "Your changes are kept on this phone until the script in your Sheet is updated.");
-    if(SCHEMA >= 5) refreshPush();
+    if(SCHEMA >= 5){ autoCarry(); refreshPush(); }
   }catch(err){
     if(err && err.code === "bad_key") note("Your Sheet didn't accept the key. Check it in Settings under Your data.");
     else if(!loaded) note("Couldn't reach your Sheet just now. Open Settings and tap Refresh now to try again.");

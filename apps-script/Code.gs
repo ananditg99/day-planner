@@ -294,7 +294,28 @@ function newId_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 10); }
 function tick() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
-  try { check_(false); } finally { lock.releaseLock(); }
+  try { rollover_(); check_(false); } finally { lock.releaseLock(); }
+}
+// Once a day, after midnight India time: unfinished tasks from earlier days move to today.
+// One-off tasks lose their time (they show under Anytime today); daily repeats keep their usual time.
+// Weekly and monthly repeats stay on their own day, so their weekly or monthly date doesn't shift.
+function rollover_() {
+  var props = PropertiesService.getScriptProperties(), today = today_();
+  if (props.getProperty('SCHEMA') !== SCHEMA || props.getProperty('ROLLED') === today) return 0;
+  var sh = sheet_('Tasks'), head = SHEETS.Tasks, n = sh.getLastRow(), moved = 0;
+  if (n > 1) {
+    var rng = sh.getRange(2, 1, n - 1, head.length), vals = rng.getDisplayValues();
+    var iDue = head.indexOf('due'), iTime = head.indexOf('time'), iDone = head.indexOf('done'), iRep = head.indexOf('repeat');
+    vals.forEach(function (r) {
+      if (!r[0] || bool_(r[iDone]) || !r[iDue] || r[iDue] >= today) return;
+      if (r[iRep] && r[iRep] !== 'daily') return;
+      r[iDue] = today; if (!r[iRep]) r[iTime] = '';
+      moved++;
+    });
+    if (moved) { rng.setNumberFormat('@').setValues(vals); props.setProperty('DIRTY', '1'); }
+  }
+  props.setProperty('ROLLED', today);
+  return moved;
 }
 function check_(force) {
   var props = PropertiesService.getScriptProperties(), now = Date.now();

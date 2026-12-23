@@ -5,6 +5,7 @@ Anandit's day planner as its own phone app. Personal and Work tasks carry an opt
 - **App:** https://ananditg99.github.io/day-planner/ (install from Chrome or Samsung Internet)
 - **Data:** the Google Sheet "Day Planner data" in Anandit's Drive.
 - **Link:** `apps-script/Code.gs` runs inside that Sheet (Extensions > Apps Script) as a web app. The app sends it a key from the Sheet's Connect tab with every request.
+- **Carry-over:** unfinished tasks from earlier days move to today by themselves (one-offs lose their time and show under Anytime today; daily repeats keep their time; weekly and monthly repeats stay on their day). The app does it right after it reads the Sheet, and the script does it once a day after midnight.
 - **Reminders:** the same script runs every minute on a timer and sends a standard web push (VAPID) to each phone that turned reminders on. The push carries no data; the app's service worker asks the script which tasks are due and shows them. No Firebase or other account is involved. The signing key is made by `setup` and kept in the script's properties.
 
 No personal data or keys are stored in this repo. Google Calendar is not used.
