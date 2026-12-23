@@ -340,9 +340,9 @@ function check_(force) {
   var result = { due: due.length, sent: [] };
   if (due.length) {
     var items = due.map(function (d) {
-      var s = min_(d.r.time), m = Number(d.r.mins) || 30, grp = String(d.r.group).toLowerCase() === 'work' ? 'Work' : 'Personal';
+      var s = min_(d.r.time), m = Number(d.r.mins) || 30;
       return { key: d.key, id: d.r.id, title: d.r.title || 'Task', due: d.r.due, time: okTime_(d.r.time), mins: m,
-        body: (lead ? 'Starts at ' : '') + lbl_(s) + ' to ' + lbl_((s + m) % 1440) + ' · ' + grp };
+        body: (lead ? 'Starts at ' : '') + lbl_(s) + ' to ' + lbl_((s + m) % 1440) };
     });
     addPending_(items);
     result.sent = pushAll_(subs);

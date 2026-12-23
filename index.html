@@ -376,9 +376,8 @@ svg{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   <div class="card" id="anyCard">
     <div class="cardhead"><h2>Anytime today</h2><span class="count" id="anyCount"></span></div>
     <ul class="tasks" id="anyList"></ul>
-    <div class="qadd">
+    <div class="qadd" style="grid-template-columns:minmax(0,1fr) auto">
       <input class="in" id="qNew" placeholder="Add for today, e.g. call bank 6pm" autocomplete="off" enterkeyhint="done">
-      <select class="in" id="qList" aria-label="Personal or work" style="width:auto"><option value="personal">Personal</option><option value="work">Work</option></select>
       <button class="btn dark" type="button" id="qAdd">Add</button>
     </div>
     <p class="dhint" id="qHint" hidden></p>
@@ -401,15 +400,9 @@ svg{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 <!-- TASKS -->
 <section class="view" id="v-tasks">
-  <div class="seg" role="group" aria-label="Show">
-    <button type="button" data-g="all" aria-pressed="true">All</button>
-    <button type="button" data-g="personal" aria-pressed="false">Personal</button>
-    <button type="button" data-g="work" aria-pressed="false">Work</button>
-  </div>
   <div class="card">
-    <div class="addrow">
+    <div class="addrow" style="grid-template-columns:minmax(0,1fr) auto">
       <input class="in" id="newTask" placeholder="Add a task, e.g. pay rent friday 10am" autocomplete="off" enterkeyhint="done">
-      <select class="in" id="newList" aria-label="List" style="width:auto"></select>
       <button class="btn dark" type="button" id="addTask">Add</button>
     </div>
     <p class="dhint" id="dateHint" hidden></p>
@@ -490,8 +483,7 @@ svg{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     <div class="trow"><input class="in" type="time" id="tdTime" aria-label="Start time"><select class="in" id="tdMins" aria-label="How long"></select></div>
     <div class="qd" id="tdTimeQuick"><button type="button" data-t="next">Next free time</button><button type="button" data-t="">No time</button></div>
     <div class="row2">
-      <label class="fld">Personal or work<select class="in" id="tdList"></select></label>
-      <label class="fld">Repeat<select class="in" id="tdRepeat"><option value="">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label>
+      <label class="fld" style="grid-column:1/-1">Repeat<select class="in" id="tdRepeat"><option value="">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label>
     </div>
     <div class="lbl">Notes</div>
     <textarea id="tdNotes" placeholder="Add details"></textarea>
@@ -541,11 +533,10 @@ const LISTS = [
   {id:"errands",group:"personal"},{id:"home",group:"personal"},{id:"shopping",group:"personal"},{id:"finance",group:"personal"},
   {id:"falcon",group:"work"},{id:"hclf",group:"work"},{id:"jk",group:"work"},{id:"hhil",group:"work"},{id:"pipes",group:"work"},{id:"mohit",group:"work"},{id:"otherwork",group:"work"}
 ];
-const TWO = [{id:"personal",name:"Personal"},{id:"work",name:"Work"}];
 const groupOf = id => (LISTS.find(l => l.id===id) || {group: id === "work" ? "work" : "personal"}).group;
-const listName = id => groupOf(id)==="work" ? "Work" : "Personal";
+const DEF_LIST = "personal";   // one list in the app; new tasks still fill group and list in the Sheet so a split can come back later
 const DEFAULTS = {v:5, name:"Anandit", dayStart:"08:00", dayEnd:"23:00", lead:0};
-let C = clone(DEFAULTS), T = [], LOG = {active:[], wrapped:[]}, filter = "all", tab = "today", weekOff = 0, weekDirty = true;
+let C = clone(DEFAULTS), T = [], LOG = {active:[], wrapped:[]}, tab = "today", weekOff = 0, weekDirty = true;
 let loaded = false, lastFull = false;
 const TABS = ["today","week","tasks","daily"];
 const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -838,7 +829,6 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-go]"
 // ---- rows ----
 function taskRow(t, opts={}){
   const today = dayDate(0), bits = [];
-  if(opts.showList) bits.push(esc(listName(t.list)));
   if(t.due && !opts.noDue) bits.push(t.due < today && !t.done ? `<span class="od">${esc(dueLabel(t.due))}</span>` : esc(dueLabel(t.due)));
   if(t.time && !opts.noDue) bits.push(`${esc(label(tStart(t)))}, ${esc(dur(tLen(t)))}`);
   if(t.repeat) bits.push(`Repeats ${esc(REP[t.repeat] || t.repeat)}`);
@@ -852,7 +842,7 @@ function taskRow(t, opts={}){
 function tiRow(t, isToday, now){
   const s = tStart(t), e = tEnd(t);
   const cur = isToday && !t.done && s <= now && now < e, past = isToday && e <= now;
-  const bits = [esc(listName(t.list))];
+  const bits = [];
   if(cur) bits.push(`Now, until ${esc(label(e % 1440))}`);
   const ov = overlapOf(t); if(ov) bits.push(`<span class="od">Overlaps ${esc(short(ov.title, 22))}</span>`);
   if(t.repeat) bits.push(`Repeats ${esc(REP[t.repeat] || t.repeat)}`);
@@ -940,25 +930,14 @@ function treeRows(list){
 }
 function renderTasks(){
   const vt = $("v-tasks"); if(vt.classList.contains("enter") && loaded){ clearTimeout(vt._t); vt.classList.remove("enter"); }
-  for(const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", b.dataset.g === filter);
-  const groups = filter==="all" ? ["personal","work"] : [filter];
-  $("taskGroups").innerHTML = groups.map(g => {
-    const open = T.filter(t => !t.done && groupOf(t.list)===g);
-    const body = open.length ? `<ul class="tasks">${treeRows(open).map(t=>taskRow(t)).join("")}</ul>` : `<p class="empty">Nothing open.</p>`;
-    return `<div class="grouph">${g==="work"?"Work":"Personal"}${open.length?` <span style="color:var(--mute);font-weight:500;font-size:16px">${open.length}</span>`:""}</div><div class="card">${body}</div>`;
-  }).join("");
-  const done = T.filter(t => t.done && (filter==="all" || groupOf(t.list)===filter)).sort((a,b)=>(b.doneOn||"").localeCompare(a.doneOn||""));
+  const open = T.filter(t => !t.done);
+  $("taskGroups").innerHTML = `<div class="card">${open.length ? `<ul class="tasks">${treeRows(open).map(t=>taskRow(t)).join("")}</ul>` : `<p class="empty">Nothing open.</p>`}</div>`;
+  const done = T.filter(t => t.done).sort((a,b)=>(b.doneOn||"").localeCompare(a.doneOn||""));
   $("doneBox").hidden = !done.length;
   $("doneSum").textContent = `Done · ${done.length}`;
   $("doneList").innerHTML = done.slice(0,50).map(t=>taskRow(t,{showList:true,flat:true,del:true})).join("");
-  const opts = TWO.filter(l => filter==="all" || l.id===filter);
-  const keep = $("newList").value;
-  $("newList").innerHTML = opts.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join("");
-  if(opts.some(o=>o.id===keep)) $("newList").value = keep;
-  const open = T.filter(t => !t.done).length;
-  $("navTasks").textContent = open ? `Tasks · ${open}` : "Tasks";
+  $("navTasks").textContent = open.length ? `Tasks · ${open.length}` : "Tasks";
 }
-document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("button"); if(b){ filter = b.dataset.g; renderTasks(); } });
 
 // ---- daily (repeating) ----
 function renderDaily(){
@@ -1156,7 +1135,7 @@ function makeFrom(raw, list, defDue, skip){
 }
 function addTask(){
   const raw = $("newTask").value.trim(); if(!raw) return;
-  const list = $("newList").value, t = makeFrom(raw, list, "", skipDate);
+  const list = DEF_LIST, t = makeFrom(raw, list, "", skipDate);
   if(lastAdd.title === t.title && lastAdd.list === list && Date.now() - lastAdd.at < 5000 && T.some(x => x.id === lastAdd.id)){
     $("newTask").value = ""; hintFor($("newTask"), $("dateHint"), "", true); flashRow($("taskGroups"), lastAdd.id); addMsg("That one's already added."); return;
   }
@@ -1164,14 +1143,14 @@ function addTask(){
   lastAdd = {title:t.title, list, at:Date.now(), id:t.id};
   $("newTask").value = ""; skipDate = false; hintFor($("newTask"), $("dateHint"), "", true); render();
   flashRow($("taskGroups"), t.id);
-  addMsg(`Added to ${listName(list)}${t.due ? `, ${dueWords(t.due)}` : ""}${t.time ? ` at ${label(tStart(t))}, ${dur(tLen(t))}` : ""}.`);
+  addMsg(`Added${t.due ? ` for ${dueWords(t.due)}` : ""}${t.time ? ` at ${label(tStart(t))}, ${dur(tLen(t))}` : ""}.`);
   $("newTask").focus({preventScroll:true});
 }
 $("addTask").addEventListener("click", addTask);
 $("newTask").addEventListener("keydown", e => { if(e.key==="Enter") addTask(); });
 function quickAdd(){
   const raw = $("qNew").value.trim(); if(!raw) return;
-  const t = makeFrom(raw, $("qList").value, dayDate(0), skipQ);
+  const t = makeFrom(raw, DEF_LIST, dayDate(0), skipQ);
   T.push(t); saveTask(t); markActive(); buzz();
   $("qNew").value = ""; skipQ = false; hintFor($("qNew"), $("qHint"), dayDate(0), true); render();
   flashRow(t.time ? $("tlList") : $("anyList"), t.id);
@@ -1181,7 +1160,7 @@ function quickAdd(){
 $("qAdd").addEventListener("click", quickAdd);
 $("qNew").addEventListener("keydown", e => { if(e.key==="Enter") quickAdd(); });
 $("clearDone").addEventListener("click", () => {
-  const list = T.filter(t => t.done && (filter==="all"||groupOf(t.list)===filter));
+  const list = T.filter(t => t.done);
   ask("Clear done tasks?", `This removes ${list.length} finished task${list.length===1?"":"s"} from this app.`, "Clear", () => { T = T.filter(t => !list.includes(t)); list.forEach(delTask); render(); });
 });
 
@@ -1215,7 +1194,6 @@ function pools(){
 function srRow(t, pool){
   const d = dayDate(PD.off), word = PD.off ? "Tomorrow" : "Today", meta = [];
   if(pool === "timed") meta.push(`${label(tStart(t))}, ${dur(tLen(t))}`);
-  meta.push(listName(t.list));
   if(t.due && t.due !== d) meta.push(dueLabel(t.due));
   if(t.repeat) meta.push(`Repeats ${REP[t.repeat] || t.repeat}`);
   const ov = pool === "timed" ? overlapOf(t) : null;
@@ -1296,8 +1274,6 @@ function openTask(id, seq){
   tdOrig = t.title; skipTd = false; $("tdHint").hidden = true;
   $("tdTitle").value = t.title; $("tdDue").value = t.due || ""; $("tdNotes").value = t.notes || ""; $("tdRepeat").value = t.repeat || "";
   $("tdTime").value = t.time || ""; $("tdMins").innerHTML = lenOpts(tLen(t));
-  $("tdList").innerHTML = TWO.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
-  $("tdList").value = groupOf(t.list);
   $("tdDone").textContent = t.done ? "Not done" : "Mark done";
   $("tdSubWrap").hidden = !!t.parent;
   renderSubs(); markQuick();
@@ -1360,7 +1336,7 @@ function commitTask(){
   tdApply();
   const t = T.find(x => x.id===tdId); if(!t) return;
   const title = $("tdTitle").value.trim();
-  const g = $("tdList").value, list = g === groupOf(t.list) ? t.list : g;
+  const list = t.list;
   const time = okT($("tdTime").value), repeat = $("tdRepeat").value;
   let due = $("tdDue").value;
   if((time || repeat) && !due) due = dayDate(0);
@@ -1686,7 +1662,7 @@ function shareSoon(){
   clearTimeout(soonT);
   soonT = setTimeout(() => {
     const ds = [dayDate(0), dayDate(1)];
-    const items = T.filter(t => !t.done && t.time && ds.includes(t.due)).map(t => ({key:`${t.id}|${t.due}|${t.time}`, id:t.id, title:t.title, due:t.due, time:t.time, mins:tLen(t), body:`${C.lead ? "Starts at " : ""}${label(tStart(t))} to ${label(tEnd(t) % 1440)} · ${listName(t.list)}`}));
+    const items = T.filter(t => !t.done && t.time && ds.includes(t.due)).map(t => ({key:`${t.id}|${t.due}|${t.time}`, id:t.id, title:t.title, due:t.due, time:t.time, mins:tLen(t), body:`${C.lead ? "Starts at " : ""}${label(tStart(t))} to ${label(tEnd(t) % 1440)}`}));
     putMeta("soon", {lead: Number(C.lead) || 0, items, at: Date.now()});
   }, 800);
 }

@@ -1,6 +1,6 @@
 # Day Planner
 
-Anandit's day planner as its own phone app. Personal and Work tasks carry an optional time and length, Today shows them as a timeline with an "Anytime today" list underneath, Plan my day sorts whatever is waiting, repeating tasks come back each day, and the evening wrap-up moves anything unfinished to tomorrow. Reminders arrive at each task's time, even when the app is closed.
+Anandit's day planner as its own phone app. Tasks carry an optional time and length, Today shows them as a timeline with an "Anytime today" list underneath, Plan my day sorts whatever is waiting, repeating tasks come back each day, and the evening wrap-up moves anything unfinished to tomorrow. Reminders arrive at each task's time, even when the app is closed.
 
 - **App:** https://ananditg99.github.io/day-planner/ (install from Chrome or Samsung Internet)
 - **Data:** the Google Sheet "Day Planner data" in Anandit's Drive.
@@ -14,7 +14,7 @@ No personal data or keys are stored in this repo. Google Calendar is not used.
 
 | Tab | Columns |
 |---|---|
-| Tasks | id, title, group (personal/work), list, due (YYYY-MM-DD), time (HH:MM, empty = anytime), mins, done (TRUE/FALSE), doneOn, notes, parent, repeat (daily/weekly/monthly), order, created |
+| Tasks | id, title, group (personal/work; kept filled, not shown in the app), list, due (YYYY-MM-DD), time (HH:MM, empty = anytime), mins, done (TRUE/FALSE), doneOn, notes, parent, repeat (daily/weekly/monthly), order, created |
 | Log | date, active, wrapped |
 | Settings | key, value (name, dayStart, dayEnd, lead = minutes before a task to remind, schema) |
 | Connect | web app link and key. Private: don't share or copy it. |
