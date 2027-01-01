@@ -1,9 +1,9 @@
 // Day Planner: keeps the app on the phone so it opens offline, and shows reminders.
 // Data calls to Google are never cached.
-const CACHE = "dp-v10";
+const CACHE = "dp-v11";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
   "fonts/montserrat-latin.woff2", "fonts/eb-garamond-latin.woff2", "fonts/pinyon-script-latin.woff2"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "dp-meta").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const r = e.request;

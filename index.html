@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Day Planner</title>
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
@@ -55,7 +55,7 @@ h2{font:400 25px/1.15 var(--serif);color:var(--ink);margin:0}
 
 /* ---- pages on a rail ---- */
 .view{position:fixed;inset:0;display:none;overflow:hidden auto;scrollbar-width:none;touch-action:pan-y pinch-zoom;background:#000;contain:strict;overflow-anchor:none}
-.view::-webkit-scrollbar,.panel::-webkit-scrollbar{display:none}
+.view::-webkit-scrollbar,.panel::-webkit-scrollbar,.pscroll::-webkit-scrollbar{display:none}
 .view.on{display:block}
 .page{max-width:600px;margin:0 auto;padding:calc(70px + var(--top)) var(--edge) calc(132px + var(--foot))}
 .phead{padding:2px 0 22px;display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -228,10 +228,18 @@ nav.held button[aria-current=page]:not(.near){color:var(--mute)}
 .panel .card{margin-top:24px}
 .panel .card h2{font-size:22px;line-height:1.3}
 .tdx{position:sticky;top:4px;float:right;width:44px;height:44px;margin:0 -4px 0 12px;display:grid;place-items:center;border-radius:50%;z-index:4;border:1px solid transparent;background:linear-gradient(180deg,#333,#1e1e1e) padding-box,var(--rim) border-box;transition:scale .5s var(--bounce),filter .3s}
+/* task panel: the top line and the three buttons stay put, only the middle scrolls */
+.td .panel{display:flex;flex-direction:column;overflow:hidden;padding:12px 0 0;touch-action:none}
+.td .panel::before{flex:none;margin-bottom:8px}
+.pscroll{flex:0 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y pinch-zoom;padding:2px 20px 18px}
+.phd{flex:none;display:flex;align-items:center;gap:12px;padding:0 16px 6px 20px}
+.phd .tdpos{flex:1}
+.phd .tdx{position:static;float:none;margin:0 0 0 auto;flex:none}
+.td .bar{flex:none;margin:0;padding:12px 20px 16px;border-top:1px solid var(--line)}
+.kb nav,.kb .footfade{visibility:hidden}
 .tdpos{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:10px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
 .td .big{display:block;font:400 25px/1.2 var(--serif);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:4px 0 10px;min-height:48px;width:100%;background:none;color:#fff;outline:0}
 .td .big:focus{border-color:rgba(255,255,255,.5)}
-.td textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:16px;background:var(--well);padding:12px 14px;font-size:16px;resize:none;field-sizing:content;max-height:240px;outline:0}
 .trow,.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .qd,.sa{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .qd button,.sa button{min-height:36px;padding:0 11.5px;border-radius:18px;font-size:9.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}
@@ -420,8 +428,8 @@ nav.held button[aria-current=page]:not(.near){color:var(--mute)}
 
 <div class="sheet td" id="tsheet" role="dialog" aria-modal="true" aria-label="Task details">
   <div class="panel">
-    <button type="button" class="tdx" id="tdClose" aria-label="Close and save"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="tdpos" id="tdPos" hidden><span id="tdPosN"></span><span>Swipe for next</span></div>
+    <div class="phd"><div class="tdpos" id="tdPos" hidden><span id="tdPosN"></span><span>Swipe for next</span></div><button type="button" class="tdx" id="tdClose" aria-label="Close and save"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="pscroll">
     <input class="big" id="tdTitle" aria-label="Task name" autocomplete="off">
     <p class="dhint" id="tdHint" hidden></p>
     <div class="lbl">Day</div>
@@ -432,10 +440,9 @@ nav.held button[aria-current=page]:not(.near){color:var(--mute)}
     <div class="qd" id="tdTimeQuick"><button type="button" data-t="next">Next free time</button><button type="button" data-t="">No time</button></div>
     <div class="lbl">Repeat</div>
     <select class="in" id="tdRepeat" aria-label="Repeat"><option value="">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select>
-    <div class="lbl">Notes</div>
-    <textarea id="tdNotes" placeholder="Add details" aria-label="Notes"></textarea>
     <div id="tdSubWrap"><div class="lbl">Subtasks</div><ul class="tasks subs" id="tdSubs"></ul>
       <div class="field" style="margin-top:8px"><input id="tdNewSub" placeholder="e.g. call bank tomorrow" aria-label="Add a subtask" autocomplete="off" enterkeyhint="done"><button class="key" type="button" id="tdAddSub" aria-label="Add subtask"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button></div>
+    </div>
     </div>
     <div class="bar"><button class="btn" type="button" id="tdDel">Delete</button><button class="btn" type="button" id="tdDone">Mark done</button><button class="btn dark" type="button" id="tdSave">Save</button></div>
   </div>
@@ -913,7 +920,6 @@ function taskRow(t, opts={}){
   if(t.due && !opts.noDue) bits.push(t.due < today && !t.done ? `<span class="od">${esc(dueLabel(t.due))}</span>` : esc(dueLabel(t.due)));
   if(t.time && !opts.noDue) bits.push(`${esc(label(tStart(t)))}, ${esc(dur(tLen(t)))}`);
   if(t.repeat) bits.push(`Repeats ${esc(REP[t.repeat] || t.repeat)}`);
-  if(t.notes) bits.push(esc(t.notes));
   return `<li class="task ${t.done?"done":""} ${t.parent && !opts.flat ?"child":""}" data-id="${esc(t.id)}">
     <button type="button" class="ck" data-a="done" aria-label="${t.done?"Mark not done":"Mark done"}"><span>${ICON.check}</span></button>
     <div class="tb" data-a="open"><button type="button" class="tt" data-a="open">${esc(t.title)}</button>${bits.length?`<span class="meta">${bits.join(" · ")}</span>`:""}</div>
@@ -1369,11 +1375,12 @@ function openTask(id, seq){
   $("tdPos").hidden = tdSeq.length < 2;
   $("tdPosN").textContent = `${i+1} of ${tdSeq.length}`;
   tdOrig = t.title; skipTd = false; $("tdHint").hidden = true;
-  $("tdTitle").value = t.title; $("tdDue").value = t.due || ""; $("tdNotes").value = t.notes || ""; $("tdRepeat").value = t.repeat || "";
+  $("tdTitle").value = t.title; $("tdDue").value = t.due || ""; $("tdRepeat").value = t.repeat || "";
   $("tdTime").value = t.time || ""; $("tdMins").innerHTML = lenOpts(tLen(t));
   $("tdDone").textContent = t.done ? "Not done" : "Mark done";
   $("tdSubWrap").hidden = !!t.parent;
   renderSubs(); markQuick();
+  if(!isOpen($("tsheet"))) $("tsheet").querySelector(".pscroll").scrollTop = 0;
   showSheet($("tsheet"));
 }
 function renderSubs(){
@@ -1437,7 +1444,8 @@ function commitTask(){
   const time = okT($("tdTime").value), repeat = $("tdRepeat").value;
   let due = $("tdDue").value;
   if((time || repeat) && !due) due = dayDate(0);
-  const next = {title: title || t.title, due, time, mins: parseInt($("tdMins").value) || 30, notes:$("tdNotes").value.trim(), repeat, list};
+  // notes are no longer shown or edited here; whatever the Sheet holds in that column is kept as it is
+  const next = {title: title || t.title, due, time, mins: parseInt($("tdMins").value) || 30, repeat, list};
   const changed = Object.keys(next).some(k => String(next[k]) !== String(t[k] ?? ""));
   if(changed){
     Object.assign(t, next); t.group = groupOf(t.list);
@@ -1564,7 +1572,7 @@ for(const t of TABS) addSwipe(view(t), {
 }
 
 // ---- swipe between tasks in the task panel ----
-const tPanel = $("tsheet").querySelector(".panel");
+const tPanel = $("tsheet").querySelector(".panel"), tScroll = tPanel.querySelector(".pscroll");
 const slide = (el, k) => ({el, f: x => ({translate: `${x + k}px 0`})});
 const sideM = new Motion([slide(tPanel, 0)], .6);
 const taskAt = dir => { const j = tdSeq.indexOf(tdId) + dir; return j >= 0 && j < tdSeq.length && T.some(x => x.id === tdSeq[j]) ? tdSeq[j] : null; };
@@ -1578,17 +1586,17 @@ addSwipe(tPanel, {
     if(!id){ sideM.to(0, {v, resp:.4, damp:.8, done: clearSide}); return; }
     commitTask(); buzz();
     if(!RM()){
-      const g = tPanel.cloneNode(true), a = tPanel.querySelectorAll("input,select,textarea"), y = tPanel.scrollTop, W = tPanel.offsetWidth + 16;
+      const g = tPanel.cloneNode(true), a = tPanel.querySelectorAll("input,select,textarea"), y = tScroll.scrollTop, W = tPanel.offsetWidth + 16;
       g.querySelectorAll("input,select,textarea").forEach((f, i) => { f.value = a[i].value; });
       g.querySelectorAll("[id]").forEach(f => f.removeAttribute("id"));
       g.classList.add("leaving"); g.inert = true;
       g.style.cssText += `;position:absolute;left:${tPanel.offsetLeft}px;bottom:${$("tsheet").clientHeight - tPanel.offsetTop - tPanel.offsetHeight}px;width:${tPanel.offsetWidth}px`;
-      $("tsheet").append(g); g.scrollTop = y;
+      $("tsheet").append(g); g.querySelector(".pscroll").scrollTop = y;
       const x = sideM.at()[0];
       sideM.parts = [slide(g, 0), slide(tPanel, dir*W)]; sideM.put(x);
-      openTask(id); tPanel.scrollTop = 0;
+      openTask(id); tScroll.scrollTop = 0;
       sideM.to(-dir*W, {v, resp:.44, damp:.94, done: clearSide});
-    } else { openTask(id); tPanel.scrollTop = 0; }
+    } else { openTask(id); tScroll.scrollTop = 0; }
     render();
   }
 });
@@ -1607,13 +1615,13 @@ function sheetClose(sh, v){
   panel.prepend(b);
 });
 document.querySelectorAll(".sheet").forEach(sh => {
-  const panel = sh.querySelector(".panel"), m = sh._m;
-  let on = false, x0 = 0, y0 = 0, base = 0, from = 0, lock = null, pull = false, sp = null;
+  const panel = sh.querySelector(".panel"), m = sh._m, scroll = panel.querySelector(".pscroll") || panel;
+  let inside = true, on = false, x0 = 0, y0 = 0, base = 0, from = 0, lock = null, pull = false, sp = null;
   panel.addEventListener("touchstart", e => {
     on = false;
     if(e.touches.length !== 1 || !isOpen(sh)) return;
     if(e.target.closest("input,textarea,select")) return;
-    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; lock = null; pull = false; on = true; sp = new Speed(); sp.add(y0);
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; lock = null; pull = false; on = true; sp = new Speed(); sp.add(y0); inside = scroll.contains(e.target);
   }, {passive:true});
   panel.addEventListener("touchmove", e => {
     if(!on) return;
@@ -1624,7 +1632,7 @@ document.querySelectorAll(".sheet").forEach(sh => {
     }
     if(lock !== "y") return;
     if(!pull){
-      if(my <= 0 || panel.scrollTop > 0) return;       // let the sheet scroll up first
+      if(my <= 0 || (inside && scroll.scrollTop > 0)) return;       // let the sheet scroll up first
       pull = true; base = t.clientY; from = m.at()[0]; unpress();
     }
     if(e.cancelable) e.preventDefault();
@@ -1865,6 +1873,14 @@ async function refreshPush(){
     await subscribePush();
   }catch{}
 }
+
+// while the keyboard is up the page is shorter: the tab bar steps aside so it doesn't ride on top of the keys
+let fullH = innerHeight, fullW = innerWidth;
+addEventListener("resize", () => {
+  if(innerWidth !== fullW){ fullW = innerWidth; fullH = innerHeight; }
+  fullH = Math.max(fullH, innerHeight);
+  document.documentElement.classList.toggle("kb", innerHeight < fullH - 140 && !!document.activeElement && document.activeElement.matches("input,textarea"));
+});
 
 // ---- boot ----
 if(LS.get("dp.plain")) document.documentElement.classList.add("plain");
