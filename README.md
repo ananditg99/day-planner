@@ -16,7 +16,13 @@ Black only. One glass material for things you can press, three kinds of type (Pi
 
 Anything that travels runs on a spring (`Motion` in `index.html`): pages, the tab bar's lens and the sheets follow the finger, keep its speed and can be caught mid-way. `morph` glides list rows to their new place after a change. Both switch off when the phone asks for less motion, and the tab bar drops its blur by itself on a phone that can't keep up.
 
-The earlier light design is commit `026c681`; its `index.html`, `sw.js` and `manifest.webmanifest` bring it back (bump `CACHE` when doing so).
+**Hold to set a time.** Holding a row for 0.4 s opens the day as a tape (`hold a task to set its time` in `index.html`), drawn on one canvas and only while something moves. Up is earlier, down is later; slow strokes move in 5-minute steps, quick ones in quarter hours. Letting go after a slide sets the time (with Undo), sliding sideways cancels, and letting go without a slide leaves it open with Cancel and Set. It saves through the same `saveTask` as the edit panel.
+
+**Notes** are no longer shown or edited in the app. The notes column and anything in it stay in the Sheet.
+
+**Icon.** A day as 24 marks, lit up to the hand at now. Sources are in `icon-src/` (own drawing); `icon-day-*.png` are the app icons, `favicon-48.png` the browser tab, `badge-96.png` the status bar mark on reminders. Give icons a new file name when they change, or installed phones keep the old one. `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` are the earlier icon, kept for going back.
+
+The version before hold-to-set and the new icon is commit `bdc571a`. The earlier light design is commit `026c681`; its `index.html`, `sw.js` and `manifest.webmanifest` bring it back (bump `CACHE` when doing so).
 
 ## Sheet layout
 

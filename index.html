@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Day Planner">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="favicon-48.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-day-maskable-192.png">
 <link rel="preload" href="fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/pinyon-script-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/eb-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -285,6 +285,34 @@ nav.held button[aria-current=page]:not(.near){color:var(--mute)}
 .dadd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:16px}
 .dadd .field{grid-column:1/-1}
 
+/* ---- hold a task: the day as a tape, and a beam to put the task on ---- */
+.task.holding::before,.ritem2.holding::before{content:"";position:absolute;inset:2px -12px;border-radius:20px;border:1px solid transparent;background:linear-gradient(180deg,#242424,#141414) padding-box,var(--rim) border-box;z-index:-1;animation:holdin .34s ease-out both}
+.task.holding,.ritem2.holding{isolation:isolate}
+@keyframes holdin{from{opacity:0;scale:.95 .8}}
+.hold{position:fixed;inset:0;z-index:35;display:none;background:#000;touch-action:none;overflow:hidden}
+.hold.on{display:block}
+.hold canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.hhead,.hfoot{position:absolute;left:0;right:0;pointer-events:none;padding:0 var(--edge)}
+.hhead{top:0;padding-top:calc(20px + var(--top));padding-bottom:44px;text-align:center;background:linear-gradient(#000 76%,transparent)}
+.hfoot{bottom:0;padding-bottom:calc(20px + var(--foot));padding-top:52px;background:linear-gradient(transparent,#000 44%);display:grid;align-items:end}
+.hhead h2{font-size:21px;line-height:1.25;color:var(--text);padding:0 48px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:44px;align-content:center}
+.htime{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:6px 0 4px;color:#fff;font:400 82px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
+.htime small{font:500 15px/1 var(--sans);letter-spacing:.14em}
+.hsub{font:400 17px/1.35 var(--serif);color:var(--mute);margin:5px 0 0;min-height:23px}
+.hsub.od{color:var(--red)}
+.hhead .cap{color:var(--text)}
+.hold .tdx{position:absolute;top:calc(20px + var(--top));right:16px;margin:0;float:none}
+.hfoot>*{grid-area:1/1;transition:opacity .22s,translate .5s var(--spring)}
+.hfoot .lead{padding-bottom:10px;color:var(--text)}
+.hfoot .lead small{display:block;font-size:16px;color:var(--dim)}
+.hfoot .bar{margin:0;opacity:0;translate:0 14px;width:100%;max-width:560px;justify-self:center}
+.hold.free .hfoot .bar{opacity:1;translate:0 0;pointer-events:auto}
+.hold.free .hfoot .lead{opacity:0}
+.hfoot .bar .btn{flex:1 1 0}
+.hfoot .bar .dark{flex:2 1 0}
+.hold.off .htime,.hold.off .hhead .cap{opacity:.3}
+.hold .htime,.hold .hhead .cap{transition:opacity .2s}
+
 /* ---- toast ---- */
 .toast{position:fixed;left:50%;bottom:calc(94px + var(--foot));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 40px);border-radius:26px;border:1px solid transparent;background:linear-gradient(180deg,#333,#1c1c1c) padding-box,var(--rim) border-box;padding:12px 20px;font-size:13px;font-weight:500;line-height:1.35;color:#fff;animation:toastin .6s var(--bounce) both}
 @keyframes toastin{from{opacity:0;scale:.86;translate:0 18px}}
@@ -461,6 +489,13 @@ nav.held button[aria-current=page]:not(.near){color:var(--mute)}
     </div>
     <div class="bar"><button class="btn" type="button" id="wClose">Close</button><button class="btn dark" type="button" id="wFinish">Finish the day</button></div>
   </div>
+</div>
+
+<div class="hold" id="hold" role="dialog" aria-modal="true" aria-label="Set a time">
+  <canvas id="hTape" aria-hidden="true"></canvas>
+  <div class="hhead"><h2 id="hTitle"></h2><p class="htime"><span id="hT"></span><small id="hAp"></small></p><p class="cap" id="hDay"></p><p class="hsub" id="hSub"></p></div>
+  <button type="button" class="tdx" id="hX" aria-label="Close without changing"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="hfoot"><p class="lead" id="hHint"></p><div class="bar"><button class="btn" type="button" id="hCancel">Cancel</button><button class="btn dark" type="button" id="hSet">Set</button></div></div>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>
@@ -827,7 +862,7 @@ $("wFinish").addEventListener("click", () => {
 
 // ---- sheets open/close ----
 const isOpen = el => el.classList.contains("on") && !el.classList.contains("closing");
-const sheetOpen = () => !!document.querySelector(".sheet.on:not(.closing)");
+const sheetOpen = () => !!document.querySelector(".sheet.on:not(.closing),.hold.on");
 document.querySelectorAll(".sheet").forEach(el => {
   const scrim = document.createElement("div"), panel = el.querySelector(".panel");
   scrim.className = "scrim"; el.prepend(scrim); el._h = 600;
@@ -1496,6 +1531,7 @@ function addSwipe(el, opt){
   }, {passive:true});
   el.addEventListener("touchmove", e => {
     if(!on) return;
+    if(holding()){ on = false; return; }      // the finger is setting a time, not turning a page
     const t = e.touches[0]; dx = t.clientX - x0; const dy = t.clientY - y0; sp.add(t.clientX);
     if(!lock){
       if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
@@ -1533,6 +1569,263 @@ for(const t of TABS) addSwipe(view(t), {
     go(to || tab, -v/W);
   }
 });
+
+// ---- hold a task to set its time ----
+// Hold a row and the day opens as a tape, with the beam at the time it is now. Slide up for earlier, down for later,
+// let go to set it. Let go without sliding and it stays open: slide or tap the tape as often as you like, then Set.
+// The beam goes with the finger and the tape follows the beam, so there's always more day to slide into.
+// Time runs in minutes from today's midnight, so sliding past midnight is simply tomorrow.
+const HOLD_MS = 400, PPM = 1.4;         // pixels a minute on the tape
+let pend = null, S = null, lastScroll = 0;
+const holding = () => !!S;
+const hEl = $("hold"), hCv = $("hTape"), hCx = hCv.getContext("2d");
+const dayGap = d => Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(dayDate(0) + "T00:00:00Z")) / 86400000);
+const dayOf = m => dayDate(Math.floor(m/1440)), clockOf = m => ((Math.round(m) % 1440) + 1440) % 1440;
+const clearPend = () => { if(pend){ clearTimeout(pend.tm); clearTimeout(pend.hl); pend.row.classList.remove("holding"); pend = null; } };
+
+document.addEventListener("scroll", () => { lastScroll = performance.now(); clearPend(); }, {passive:true, capture:true});
+document.addEventListener("touchstart", e => {
+  clearPend();
+  if(S || e.touches.length !== 1 || sheetOpen() || slots.size > 1) return;
+  const row = e.target.closest(".view .task[data-id],.view .ritem2[data-id]");
+  if(!row || e.target.closest(".ck,.tn,.ib,input,select")) return;
+  if(performance.now() - lastScroll < 140) return;      // this touch only stopped a moving list
+  const t = T.find(x => x.id === row.dataset.id), f = e.touches[0];
+  if(!t || t.done || f.clientX < 24 || f.clientX > innerWidth - 24) return;
+  pend = {row, t, x: f.clientX, y: f.clientY};
+  pend.hl = setTimeout(() => pend && pend.row.classList.add("holding"), 130);
+  pend.tm = setTimeout(() => {
+    const p = pend; if(!p) return;
+    clearPend();
+    if(p.row.isConnected && !sheetOpen() && slots.size === 1) holdOpen(p.t, p.x, p.y);
+  }, HOLD_MS);
+}, {passive:true});
+
+function holdOpen(t, x, y){
+  const now = nowMin(), off = t.due ? Math.max(0, dayGap(t.due)) : 0;
+  // today: start at now. Another day has no "now", so start at the task's own time, or where that day starts.
+  const at = off ? off*1440 + (t.time ? tStart(t) : bounds().s) : now;
+  const lo = Math.max(0, off - 1)*1440, hi = (off + 2)*1440 - 5;
+  const abs = o => dayGap(o.due)*1440 + tStart(o);
+  const others = T.filter(o => o !== t && !o.done && o.time && o.due).map(o => ({s: abs(o), e: abs(o) + tLen(o), title: o.title})).filter(o => o.e > lo - 720 && o.s < hi + 720).sort((a, b) => a.s - b.s);
+  const mk = () => [at, 0];
+  S = {t, len: tLen(t), lo, hi, others, was: t.time && t.due ? abs(t) : null, raw: at, snap: at, disp: mk(), cam: mk(), intro: [0, 0],
+    x0: x, y0: y, x, y, v: 0, tv: performance.now(), down: true, slid: false, off: false, free: false, coast: 0, fast: false, hist: [], f: 0, tick: 0};
+  unpress(); buzz(); $("toast").hidden = true;
+  if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  $("hTitle").textContent = t.title;
+  $("hHint").innerHTML = "Slide up for earlier, down for later<small>Let go to set it, or slide sideways to cancel</small>";
+  hEl.classList.remove("free", "off"); hEl.classList.add("on");
+  hSize(); hText();
+  for(const a of hEl.getAnimations({subtree:true})) a.cancel();
+  if(!RM()){
+    hEl.animate([{opacity: 0}, {opacity: 1}], {duration: 170, easing: "ease-out"});
+    hEl.querySelector(".hhead").animate([{translate: "0 -22px"}, {translate: "0 0"}], {duration: 560, easing: SPRING});
+    hEl.querySelector(".hfoot").animate([{translate: "0 22px"}, {translate: "0 0"}], {duration: 560, easing: SPRING});
+  }
+  hRun();
+}
+function holdClose(){
+  if(!S) return;
+  cancelAnimationFrame(S.f); S = null;
+  const end = () => { if(!S) hEl.classList.remove("on", "free", "off"); };
+  if(RM() || document.hidden) return end();
+  hEl.style.pointerEvents = "none";
+  const a = hEl.animate([{opacity: 1}, {opacity: 0}], {duration: 200, easing: "ease-in", fill: "forwards"});
+  const fin = () => { a.onfinish = null; end(); hEl.style.pointerEvents = ""; a.cancel(); };
+  a.onfinish = fin; setTimeout(() => { if(a.onfinish) fin(); }, 320);
+}
+// same road as the edit panel: change the task, save it, and reminders follow the new time
+function holdSet(m){
+  if(!S) return;
+  const t = S.t, due = dayOf(m), time = toHM(clockOf(m)), was = {due: t.due, time: t.time};
+  holdClose();
+  if(!T.includes(t) || (t.due === due && t.time === time)) return;
+  t.due = due; t.time = time; saveTask(t); markActive(); buzz(); render();
+  const li = [...curView().querySelectorAll(`[data-id="${CSS.escape(t.id)}"]`)].find(x => { const r = x.getBoundingClientRect(); return r.top > 40 && r.bottom < innerHeight - 90; });
+  if(li && li.classList.contains("task")){ li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash"); }
+  toast(`“${short(t.title, 26)}” set for ${label(hm(time))}${dayGap(due) > 1 ? "," : ""} ${dueWords(due)}.`, () => { t.due = was.due; t.time = was.time; saveTask(t); render(); });
+}
+
+function hText(){
+  const m = S.snap, c = clockOf(m), h = Math.floor(c/60), now = nowMin(), e = m + S.len;
+  $("hT").textContent = `${h%12 || 12}:${pad(c%60)}`; $("hAp").textContent = h < 12 ? "AM" : "PM";
+  const w = dueWords(dayOf(m));
+  $("hDay").textContent = `${w} · ${dur(S.len)}`;
+  const hit = S.others.find(o => o.s < e && o.e > m), sub = $("hSub");
+  sub.classList.toggle("od", !S.off && !!hit);
+  const gap = m - now;
+  sub.textContent = S.off ? "Let go to leave it as it was" : hit ? `Overlaps ${short(hit.title, 30)}` :
+    gap < 0 ? "Already past" : gap === 0 ? "Right now" : `Until ${label(clockOf(e))}${gap < 1440 ? `, starts in ${dur(gap)}` : ""}`;
+  $("hSet").textContent = `Set ${label(c)}`;
+}
+function hMove(to){       // put the time somewhere new; the beam springs there
+  to = clamp(to, S.lo, S.hi); if(to === S.snap) return;
+  const q = Math.floor(S.snap/15) !== Math.floor(to/15), hr = Math.floor(S.snap/60) !== Math.floor(to/60), n = performance.now();
+  S.snap = to; S.hist.push([n, to]); if(S.hist.length > 40) S.hist.shift();
+  if(q && n - S.tick > 45){ S.tick = n; try{ navigator.vibrate && navigator.vibrate(hr ? 12 : 5); }catch{} }
+  hText();
+}
+// slow = exact to 5 minutes, one to one with the finger; quicker strokes cover more of the day in quarter hours
+function hSlide(dy, v){
+  const a = Math.abs(v), k = clamp((a - 140)/900, 0, 1), fast = a > (S.fast ? 260 : 420);
+  if(S.fast && !fast) S.raw = S.snap;
+  S.fast = fast;
+  S.raw = clamp(S.raw + dy*(1/PPM + 1.3*k), S.lo, S.hi);
+  const st = fast ? 15 : 5; hMove(Math.round(S.raw/st)*st);
+}
+function hDown(e){
+  if(!S || S.down || e.touches.length !== 1) return;
+  const f = e.touches[0];
+  Object.assign(S, {down: true, slid: false, coast: 0, v: 0, x0: f.clientX, y0: f.clientY, x: f.clientX, y: f.clientY, tv: performance.now(), t0: performance.now(), raw: S.snap});
+}
+function hDrag(e){
+  if(pend){ const f = e.touches[0]; if(Math.hypot(f.clientX - pend.x, f.clientY - pend.y) > 8) clearPend(); return; }
+  if(!S || !S.down) return;
+  if(e.cancelable) e.preventDefault();
+  const f = e.touches[0], n = performance.now(), dy = f.clientY - S.y, dt = Math.max(4, n - S.tv);
+  S.x = f.clientX;
+  if(!S.slid){ S.y = f.clientY; S.tv = n; if(Math.abs(f.clientY - S.y0) > 9) S.slid = true; }
+  else { S.v += (dy/dt*1000 - S.v)*Math.min(1, dt/34); S.y = f.clientY; S.tv = n; }
+  if(!S.free){
+    const side = Math.abs(S.x - S.x0), off = side > (S.off ? 60 : 84) && side > Math.abs(S.y - S.y0)*.8 || (S.off && side > 60);
+    if(off !== S.off){ S.off = off; S.v = 0; hEl.classList.toggle("off", off); buzz(); hText(); }
+  }
+  if(S.slid && !S.off) hSlide(dy, S.v);
+  hRun();
+}
+function hUp(e, ok){
+  clearPend();
+  if(!S || !S.down) return;
+  if(e.cancelable) e.preventDefault();        // no tap behind the tape
+  S.down = false;
+  const n = performance.now(), v = n - S.tv > 80 ? 0 : S.v;
+  if(!S.free){
+    if(ok && S.off) return holdClose();
+    if(ok && S.slid){
+      let m = S.snap;       // a finger often rolls a little as it lifts: take where it rested
+      if(Math.abs(v) < 160){ const h = S.hist.filter(x => n - x[0] > 70).pop(); if(h && Math.abs(h[1] - m) <= 5) m = h[1]; }
+      return holdSet(m);
+    }
+    S.free = true; S.off = false; hEl.classList.remove("off"); hEl.classList.add("free"); hText();
+  } else if(ok && !S.slid && n - S.t0 < 350){
+    S.raw = clamp(Math.round((S.cam[0] + (S.y - S.cy)/PPM)/15)*15, S.lo, S.hi); hMove(S.raw);      // tap a time on the tape
+  } else if(ok && Math.abs(v) > 260) S.coast = clamp(v, -900, 900);
+  hRun();
+}
+for(const el of ["tlList","anyList","taskGroups","agenda","dailyList"].map($)){
+  el.addEventListener("touchmove", hDrag, {passive:false});
+  el.addEventListener("touchend", e => hUp(e, true), {passive:false});
+  el.addEventListener("touchcancel", e => hUp(e, false));
+}
+hCv.addEventListener("touchstart", hDown, {passive:true});
+hCv.addEventListener("touchmove", hDrag, {passive:false});
+hCv.addEventListener("touchend", e => hUp(e, true), {passive:false});
+hCv.addEventListener("touchcancel", e => hUp(e, false));
+$("hX").addEventListener("click", holdClose);
+$("hCancel").addEventListener("click", holdClose);
+$("hSet").addEventListener("click", () => S && holdSet(S.snap));
+document.addEventListener("contextmenu", e => { if((pend || S || e.pointerType === "touch") && e.target.closest && e.target.closest(".view .task,.view .ritem2,.hold") && !e.target.closest("input,select")) e.preventDefault(); });
+addEventListener("resize", () => { if(S){ hSize(); hRun(); } });
+
+// one frame: move the springs, draw, and ask for another only while something is still moving
+function hRun(){ if(S && !S.f){ S.at = 0; S.f = requestAnimationFrame(hFrame); } }
+function hFrame(now){
+  if(!S) return;
+  S.f = 0;
+  const dt = S.at ? Math.min(.05, (now - S.at)/1000) : 1/60; S.at = now;
+  let busy = false;
+  if(S.down && S.slid && !S.off){      // held near the top or bottom, time keeps going
+    const z = 76, up = S.y < z && S.y < S.y0 - 20 ? (S.y - z)/z : 0, dn = S.y > S.h - z && S.y > S.y0 + 20 ? (S.y - S.h + z)/z : 0, k = clamp(up + dn, -1, 1);
+    if(k){ busy = true; S.raw = clamp(S.raw + k*170*dt, S.lo, S.hi); hMove(Math.round(S.raw/5)*5); }
+  }
+  if(S.coast){
+    busy = true; hSlide(S.coast*dt, S.coast); S.coast *= Math.exp(-4.6*dt);
+    if(Math.abs(S.coast) < 40 || S.snap === S.lo || S.snap === S.hi) S.coast = 0;
+  }
+  if(RM()){ S.disp = [S.snap, 0]; S.cam = [S.snap, 0]; S.intro = [1, 0]; }
+  else {
+    S.disp = springAt(S.disp[0], S.disp[1], S.snap, .17, 1)(dt);
+    S.cam = springAt(S.cam[0], S.cam[1], S.disp[0], .62, 1)(dt);
+    S.intro = springAt(S.intro[0], S.intro[1], 1, .5, .8)(dt);
+    busy = busy || Math.abs(S.disp[0] - S.snap) > .03 || Math.abs(S.cam[0] - S.disp[0]) > .05 || Math.abs(S.intro[0] - 1) > .002 || Math.abs(S.intro[1]) > .01;
+  }
+  hDraw();
+  if(busy) S.f = requestAnimationFrame(hFrame);
+}
+function hSize(){
+  const r = Math.min(3, devicePixelRatio || 1);
+  S.w = innerWidth; S.h = innerHeight; S.r = r;
+  hCv.width = Math.round(S.w*r); hCv.height = Math.round(S.h*r);
+  const top = hEl.querySelector(".hhead").offsetHeight - 30;
+  S.cy = Math.round(top + (S.h - 96 - top)/2);
+}
+function hDraw(){
+  const g = hCx, {w, h, r, cy} = S, k = S.intro[0], ppm = PPM*(.55 + .45*k), cam = S.cam[0];
+  const Y = m => cy + (m - cam)*ppm, ox = (w - Math.min(w, 600))/2, x0 = ox + 88, x1 = w - ox - 20, bx = x0 + 70;
+  const a = clamp(k, 0, 1)*(S.off ? .4 : 1), yb = Y(S.disp[0]), now = nowMin(), m0 = cam - cy/ppm - 15, m1 = cam + (h - cy)/ppm + 15;
+  const sans = (wt, px) => { g.font = `${wt} ${px}px Montserrat, system-ui, sans-serif`; }, serif = px => { g.font = `400 ${px}px "EB Garamond", Georgia, serif`; };
+  const box = (y, hh, rad) => { g.beginPath(); g.roundRect(bx, y, x1 - bx, hh, Math.min(rad, hh/2)); };
+  const fit = (t, max) => { if(g.measureText(t).width <= max) return t; while(t.length > 1 && g.measureText(t + "…").width > max) t = t.slice(0, -1); return t.trimEnd() + "…"; };
+  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  g.textBaseline = "middle"; g.globalAlpha = a; g.lineCap = "butt";
+  // what's already on the day
+  for(const o of S.others){
+    if(o.e < m0 || o.s > m1) continue;
+    const y = Y(o.s) + 1, hh = Math.max(5, (o.e - o.s)*ppm - 2);
+    box(y, hh, 11); g.fillStyle = "rgba(255,255,255,.075)"; g.fill();
+    if(hh > 16){ sans(500, 12.5); g.textAlign = "left"; g.fillStyle = "#8d8d8d"; g.fillText(fit(o.title, x1 - bx - 24), bx + 12, y + Math.min(hh/2, 17)); }
+  }
+  // where this task sits today
+  if(S.was != null && Math.abs(S.was - S.snap) > 4){
+    const y = Y(S.was) + 1, hh = Math.max(6, S.len*ppm - 2);
+    box(y, hh, 11); g.setLineDash([3, 4]); g.lineWidth = 1; g.strokeStyle = "rgba(255,255,255,.4)"; g.stroke(); g.setLineDash([]);
+    if(hh > 15){ serif(15); g.textAlign = "right"; g.fillStyle = "#a0a0a0"; g.fillText("currently here", x1 - 12, y + Math.min(hh/2, 17)); }
+  }
+  // the marks: quarter hours everywhere, five minutes only around the beam, all leaning out towards it
+  const near = y => Math.exp(-(((y - yb)/50)**2));
+  for(let m = Math.ceil(m0/5)*5; m <= m1; m += 5){
+    if(m < S.lo || m > S.hi + 5) continue;
+    const y = Y(m), n = near(y), q = m % 15 === 0, hr = m % 60 === 0; if(!q && n < .06) continue;
+    const on = S.others.some(o => o.s <= m && m < o.e);
+    g.globalAlpha = a*(q ? 1 : n);
+    g.strokeStyle = on ? "#fff" : m < now ? `rgba(255,255,255,${.24 + .3*n})` : `rgba(255,255,255,${.44 + .5*n})`;
+    g.lineWidth = on ? 1.7 : 1.2;
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + (hr ? 26 : q ? 13 : 5) + n*(q ? 24 : 15), y); g.stroke();
+    if(hr){
+      const c = clockOf(m)/60, d = Math.abs(y - yb), la = clamp((d - 14)/14, 0, 1), day = c === 0;
+      if(day){ g.globalAlpha = a; g.strokeStyle = "rgba(255,255,255,.16)"; g.lineWidth = 1; g.beginPath(); g.moveTo(bx, y); g.lineTo(x1, y); g.stroke(); }
+      if(Math.abs(y - Y(now)) < 13) continue;
+      g.globalAlpha = a*la; g.textAlign = "right"; g.fillStyle = m < now ? "#6d6d6d" : "#b9b9b9"; serif(17);
+      g.fillText(`${c%12 || 12} ${c < 12 ? "AM" : "PM"}`, x0 - 14, y);
+    }
+  }
+  // each midnight carries the name of the day it starts
+  for(let d = Math.ceil(m0/1440)*1440; d <= m1; d += 1440) if(d >= S.lo && d < S.hi){
+    const y = Y(d), la = clamp((Math.abs(y - 14 - yb) - 14)/14, 0, 1); g.globalAlpha = a*la; serif(17); g.textAlign = "right"; g.fillStyle = "#ededed";
+    const s = dueWords(dayOf(d)); g.fillText(s[0].toUpperCase() + s.slice(1), x1, y - 13);
+  }
+  // now
+  const yn = Y(now), dn = Math.abs(yn - yb);
+  if(yn > -20 && yn < h + 20){
+    g.globalAlpha = a; g.strokeStyle = g.fillStyle = "#ff5147"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x0, yn); g.lineTo(x1, yn); g.stroke(); g.beginPath(); g.arc(x0, yn, 3.5, 0, 7); g.fill();
+    g.globalAlpha = a*clamp((dn - 14)/10, 0, 1); sans(600, 11); g.textAlign = "right"; g.fillText("Now", x0 - 14, yn);
+  }
+  // the task itself: a pane of glass hanging from a beam of light
+  const hh = Math.max(7, S.len*ppm - 1);
+  g.globalAlpha = a;
+  box(yb, hh, 12); let f = g.createLinearGradient(0, yb, 0, yb + hh); f.addColorStop(0, "rgba(92,92,92,.94)"); f.addColorStop(1, "rgba(38,38,38,.94)"); g.fillStyle = f; g.fill();
+  f = g.createLinearGradient(bx, yb, x1, yb + hh); f.addColorStop(0, "rgba(255,255,255,.6)"); f.addColorStop(.4, "rgba(255,255,255,.14)"); f.addColorStop(.7, "rgba(255,255,255,.12)"); f.addColorStop(1, "rgba(255,255,255,.45)"); g.strokeStyle = f; g.lineWidth = 1; g.stroke();
+  if(hh > 20){ sans(600, 13); g.textAlign = "left"; g.fillStyle = "#fff"; g.fillText(fit(S.t.title, x1 - bx - 28), bx + 14, yb + Math.min(hh/2 + .5, 20)); }
+  f = g.createRadialGradient(x0, yb, 0, x0, yb, 26); f.addColorStop(0, "rgba(255,255,255,.55)"); f.addColorStop(.3, "rgba(255,255,255,.16)"); f.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = f; g.fillRect(x0 - 26, yb - 26, 52, 52);
+  f = g.createLinearGradient(x0 - 12, 0, x1, 0); f.addColorStop(0, "rgba(255,255,255,0)"); f.addColorStop(.05, "#fff"); f.addColorStop(.45, "#fff"); f.addColorStop(1, "rgba(255,255,255,.1)");
+  g.strokeStyle = f; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 - 12, yb); g.lineTo(x1, yb); g.stroke();
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(x0, yb, 4, 0, 7); g.fill();
+  sans(600, 13); g.textAlign = "right"; g.fillText(label(clockOf(S.snap)), x0 - 18, yb + .5);
+  g.globalAlpha = 1;
+}
 
 // ---- drag the lens along the tab bar ----
 {
@@ -1651,6 +1944,7 @@ document.querySelectorAll(".sheet").forEach(sh => {
 });
 document.addEventListener("keydown", e => {
   if(e.key !== "Escape") return;
+  if(holding()){ holdClose(); return; }
   if(tdId){ closeTask(true); return; }
   closeSheet(); for(const id of ["wsheet","ssheet","psheet"]) hideSheet($(id));
 });
@@ -1890,7 +2184,7 @@ setTimeout(() => { view("today").classList.remove("enter"); booted = true; }, 13
 let lastMin = -1, lastDay = dayDate(0);
 setInterval(() => {
   const m = nowMin(), d = dayDate(0);
-  if(m === lastMin) return; lastMin = m;
+  if(m === lastMin || holding()) return; lastMin = m;
   if(d !== lastDay){ lastDay = d; render(); return; }
   renderHeader(); if(!document.querySelector("#v-today .pop")) renderToday();
   if(tab === "week") renderWeek(); renderLinkState();

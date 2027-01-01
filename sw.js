@@ -1,7 +1,7 @@
 // Day Planner: keeps the app on the phone so it opens offline, and shows reminders.
 // Data calls to Google are never cached.
-const CACHE = "dp-v11";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
+const CACHE = "dp-v12";
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-day-192.png", "icon-day-512.png", "icon-day-maskable-192.png", "icon-day-maskable-512.png", "favicon-48.png", "badge-96.png",
   "fonts/montserrat-latin.woff2", "fonts/eb-garamond-latin.woff2", "fonts/pinyon-script-latin.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "dp-meta").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -52,7 +52,7 @@ async function onPush(){
   for(const i of fresh){
     await self.registration.showNotification(i.title || "Day Planner", {
       body: i.body || "", tag: i.key, renotify: false, silent: quiet,
-      icon: "icon-192.png", data: {url: self.registration.scope}, vibrate: [120, 60, 120]
+      icon: "icon-day-192.png", badge: "badge-96.png", data: {url: self.registration.scope}, vibrate: [120, 60, 120]
     });
   }
   await writeMeta("shown", shown.concat(fresh.map(i => i.key)).slice(-80));
