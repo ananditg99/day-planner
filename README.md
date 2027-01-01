@@ -16,7 +16,7 @@ Black only. One glass material for things you can press, three kinds of type (Pi
 
 Anything that travels runs on a spring (`Motion` in `index.html`): pages, the tab bar's lens and the sheets follow the finger, keep its speed and can be caught mid-way. `morph` glides list rows to their new place after a change. Both switch off when the phone asks for less motion, and the tab bar drops its blur by itself on a phone that can't keep up.
 
-The earlier light design is the git tag `light-design`.
+The earlier light design is commit `026c681`; its `index.html`, `sw.js` and `manifest.webmanifest` bring it back (bump `CACHE` when doing so).
 
 ## Sheet layout
 
