@@ -10,6 +10,14 @@ Anandit's day planner as its own phone app. Tasks carry an optional time and len
 
 No personal data or keys are stored in this repo. Google Calendar is not used.
 
+## Look and movement
+
+Black only. One glass material for things you can press, three kinds of type (Pinyon Script for page names, EB Garamond for headings and details, Montserrat for task names and labels; all under the SIL Open Font License, kept in `fonts/` so they work offline), and red only for now and for warnings. Today's tasks are drawn as a dial of quarter-hour marks.
+
+Anything that travels runs on a spring (`Motion` in `index.html`): pages, the tab bar's lens and the sheets follow the finger, keep its speed and can be caught mid-way. `morph` glides list rows to their new place after a change. Both switch off when the phone asks for less motion, and the tab bar drops its blur by itself on a phone that can't keep up.
+
+The earlier light design is the git tag `light-design`.
+
 ## Sheet layout
 
 | Tab | Columns |
